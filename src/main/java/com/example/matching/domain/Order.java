@@ -2,7 +2,6 @@ package com.example.matching.domain;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonProperty;
-
 import lombok.Data;
 
 @Data
@@ -27,17 +26,7 @@ public class Order {
             long quantity,
             long createTime,
             String clientOrderId) {
-        this(
-                orderId,
-                userId,
-                symbol,
-                side,
-                price,
-                quantity,
-                quantity,
-                OrderStatus.NEW,
-                createTime,
-                clientOrderId);
+        this(orderId, userId, symbol, side, price, quantity, quantity, OrderStatus.NEW, createTime, clientOrderId);
     }
 
     @JsonCreator
@@ -66,16 +55,7 @@ public class Order {
 
     public Order copy() {
         return new Order(
-                orderId,
-                userId,
-                symbol,
-                side,
-                price,
-                quantity,
-                remainingQuantity,
-                status,
-                createTime,
-                clientOrderId);
+                orderId, userId, symbol, side, price, quantity, remainingQuantity, status, createTime, clientOrderId);
     }
 
     public boolean sameBusinessRequest(Order other) {

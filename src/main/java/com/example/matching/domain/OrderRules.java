@@ -29,10 +29,8 @@ public final class OrderRules {
         if (order.getQuantity() <= 0 || order.getQuantity() > MAX_QUANTITY) {
             throw new IllegalArgumentException("quantity must be between 1 and " + MAX_QUANTITY);
         }
-        if (order.getRemainingQuantity() != order.getQuantity()
-                || order.getStatus() != OrderStatus.NEW) {
-            throw new IllegalArgumentException(
-                    "new order must have full remaining quantity and NEW status");
+        if (order.getRemainingQuantity() != order.getQuantity() || order.getStatus() != OrderStatus.NEW) {
+            throw new IllegalArgumentException("new order must have full remaining quantity and NEW status");
         }
     }
 
@@ -41,8 +39,7 @@ public final class OrderRules {
                 || symbol.length() > MAX_SYMBOL_LENGTH
                 || !SYMBOL.matcher(symbol).matches()) {
             throw new IllegalArgumentException(
-                    "symbol must be 1-64 uppercase letters/digits with optional /, _, or -"
-                            + " separators");
+                    "symbol must be 1-64 uppercase letters/digits with optional /, _, or -" + " separators");
         }
     }
 
@@ -52,8 +49,7 @@ public final class OrderRules {
                 || value.length() > MAX_ID_LENGTH
                 || !value.equals(value.strip())
                 || value.chars().anyMatch(Character::isISOControl)) {
-            throw new IllegalArgumentException(
-                    name + " must be a non-blank identifier of at most 128 characters");
+            throw new IllegalArgumentException(name + " must be a non-blank identifier of at most 128 characters");
         }
     }
 }

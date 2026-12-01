@@ -5,7 +5,6 @@ import akka.actor.typed.ActorSystem;
 import akka.actor.typed.Props;
 import akka.actor.typed.javadsl.AskPattern;
 import akka.actor.typed.javadsl.Behaviors;
-
 import com.example.matching.actor.SymbolActor;
 import com.example.matching.domain.Order;
 import com.example.matching.domain.Side;
@@ -16,7 +15,6 @@ import com.example.matching.persistence.OrderEvent;
 import com.example.matching.persistence.OrderEventStore;
 import com.example.matching.util.SymbolKeyUtil;
 import com.fasterxml.jackson.databind.ObjectMapper;
-
 import java.lang.management.ManagementFactory;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -52,10 +50,9 @@ public final class P3LoadProbe {
                     "Probe bounds: measured 1-5000, warmup 0-500, orders/symbol 1-100000, symbols"
                             + " 1-8, total <=100000");
         }
-        Path root =
-                Path.of("target", "p3-probe-" + System.currentTimeMillis())
-                        .toAbsolutePath()
-                        .normalize();
+        Path root = Path.of("target", "p3-probe-" + System.currentTimeMillis())
+                .toAbsolutePath()
+                .normalize();
         Files.createDirectories(root);
         System.out.printf(
                 "P3_ENV java=%s processors=%d maxHeap=%d output=%s%n",
@@ -75,15 +72,7 @@ public final class P3LoadProbe {
         long measuredStarted = 0;
         for (int i = 0; i < warmup + measured; i++) {
             Order order =
-                    new Order(
-                            "core-order-" + i,
-                            "probe",
-                            "P3JOURNAL",
-                            Side.BUY,
-                            10_000,
-                            1,
-                            i + 1L,
-                            "core-key-" + i);
+                    new Order("core-order-" + i, "probe", "P3JOURNAL", Side.BUY, 10_000, 1, i + 1L, "core-key-" + i);
             if (i == warmup) {
                 measuredStarted = System.nanoTime();
             }
@@ -99,8 +88,7 @@ public final class P3LoadProbe {
         double seconds = (System.nanoTime() - measuredStarted) / 1_000_000_000.0;
         Arrays.sort(latencies);
         System.out.printf(
-                "P3_CORE warmup=%d measured=%d elapsedSeconds=%.3f tps=%.2f "
-                        + "p50Ms=%.6f p95Ms=%.6f p99Ms=%.6f%n",
+                "P3_CORE warmup=%d measured=%d elapsedSeconds=%.3f tps=%.2f " + "p50Ms=%.6f p95Ms=%.6f p99Ms=%.6f%n",
                 warmup,
                 measured,
                 seconds,
@@ -113,12 +101,10 @@ public final class P3LoadProbe {
     private static void measureActorWithoutJournal(int warmup, int measured) throws Exception {
         ActorSystem<Void> system = ActorSystem.create(Behaviors.empty(), "p3-actor-probe");
         try {
-            ActorRef<SymbolActor.Command> actor =
-                    system.systemActorOf(
-                            SymbolActor.create("P3JOURNAL", false, null),
-                            "symbol-p3-actor",
-                            Props.empty()
-                                    .withDispatcherFromConfig("akka.actor.matching-dispatcher"));
+            ActorRef<SymbolActor.Command> actor = system.systemActorOf(
+                    SymbolActor.create("P3JOURNAL", false, null),
+                    "symbol-p3-actor",
+                    Props.empty().withDispatcherFromConfig("akka.actor.matching-dispatcher"));
             sendBatch(system, actor, 0, warmup, 16);
             long started = System.nanoTime();
             long[] latencies = sendBatch(system, actor, warmup, measured, 16);
@@ -144,20 +130,16 @@ public final class P3LoadProbe {
         Files.createDirectories(dir);
         ActorSystem<Void> system = ActorSystem.create(Behaviors.empty(), "p3-journal-probe");
         try {
-            ActorRef<SymbolActor.Command> actor =
-                    system.systemActorOf(
-                            SymbolActor.create("P3JOURNAL", true, dir, 1_000),
-                            "symbol-p3-journal",
-                            Props.empty()
-                                    .withDispatcherFromConfig("akka.actor.matching-dispatcher"));
+            ActorRef<SymbolActor.Command> actor = system.systemActorOf(
+                    SymbolActor.create("P3JOURNAL", true, dir, 1_000),
+                    "symbol-p3-journal",
+                    Props.empty().withDispatcherFromConfig("akka.actor.matching-dispatcher"));
             sendBatch(system, actor, 0, warmup, 16);
             long started = System.nanoTime();
             long[] latencies = sendBatch(system, actor, warmup, measured, 16);
             double seconds = (System.nanoTime() - started) / 1_000_000_000.0;
-            Path journal =
-                    dir.resolve(SymbolKeyUtil.toPersistenceStem("P3JOURNAL") + ".events.jsonl");
-            Path snapshot =
-                    dir.resolve(SymbolKeyUtil.toPersistenceStem("P3JOURNAL") + ".snapshot.json");
+            Path journal = dir.resolve(SymbolKeyUtil.toPersistenceStem("P3JOURNAL") + ".events.jsonl");
+            Path snapshot = dir.resolve(SymbolKeyUtil.toPersistenceStem("P3JOURNAL") + ".snapshot.json");
             long journalBytes = Files.size(journal);
             long recoveryStarted = System.nanoTime();
             var recovery = new OrderEventStore(dir, "P3JOURNAL").loadRecoveryState();
@@ -166,14 +148,13 @@ public final class P3LoadProbe {
                     recovery.snapshot() == null ? 0 : recovery.snapshot().getLastAppliedSequence();
             if (recovery.lastSequence() != warmup + measured
                     || checkpoint + recovery.events().size() != warmup + measured) {
-                throw new IllegalStateException(
-                        "Journal recovery count differs from confirmed order count");
+                throw new IllegalStateException("Journal recovery count differs from confirmed order count");
             }
             Arrays.sort(latencies);
             System.out.printf(
                     "P3_JOURNAL warmup=%d measured=%d inFlight=16 elapsedSeconds=%.3f tps=%.2f"
-                        + " p50Ms=%.3f p95Ms=%.3f p99Ms=%.3f journalBytes=%d pendingEvents=%d"
-                        + " snapshotBytes=%d snapshotSequence=%d recoveryMs=%.3f lastSequence=%d%n",
+                            + " p50Ms=%.3f p95Ms=%.3f p99Ms=%.3f journalBytes=%d pendingEvents=%d"
+                            + " snapshotBytes=%d snapshotSequence=%d recoveryMs=%.3f lastSequence=%d%n",
                     warmup,
                     measured,
                     seconds,
@@ -194,35 +175,22 @@ public final class P3LoadProbe {
     }
 
     private static long[] sendBatch(
-            ActorSystem<Void> system,
-            ActorRef<SymbolActor.Command> actor,
-            int first,
-            int count,
-            int maxInFlight)
+            ActorSystem<Void> system, ActorRef<SymbolActor.Command> actor, int first, int count, int maxInFlight)
             throws Exception {
         ArrayDeque<CompletableFuture<Sample>> pending = new ArrayDeque<>();
         long[] latencies = new long[count];
         int completed = 0;
         for (int index = first; index < first + count; index++) {
-            Order order =
-                    new Order(
-                            "p3-order-" + index,
-                            "probe",
-                            "P3JOURNAL",
-                            Side.BUY,
-                            10_000,
-                            1,
-                            index + 1L,
-                            "p3-key-" + index);
+            Order order = new Order(
+                    "p3-order-" + index, "probe", "P3JOURNAL", Side.BUY, 10_000, 1, index + 1L, "p3-key-" + index);
             long sent = System.nanoTime();
-            CompletableFuture<Sample> future =
-                    AskPattern.<SymbolActor.Command, MatchResult>ask(
-                                    actor,
-                                    replyTo -> new SymbolActor.PlaceOrder(order, replyTo),
-                                    Duration.ofSeconds(30),
-                                    system.scheduler())
-                            .thenApply(result -> new Sample(result, System.nanoTime() - sent))
-                            .toCompletableFuture();
+            CompletableFuture<Sample> future = AskPattern.<SymbolActor.Command, MatchResult>ask(
+                            actor,
+                            replyTo -> new SymbolActor.PlaceOrder(order, replyTo),
+                            Duration.ofSeconds(30),
+                            system.scheduler())
+                    .thenApply(result -> new Sample(result, System.nanoTime() - sent))
+                    .toCompletableFuture();
             pending.addLast(future);
             if (pending.size() >= maxInFlight) {
                 Sample sample = pending.removeFirst().get(30, TimeUnit.SECONDS);
@@ -260,31 +228,15 @@ public final class P3LoadProbe {
             for (int i = 0; i < perSymbol; i++) {
                 String id = "00000000-0000-0000-0000-" + String.format("%012d", i);
                 book.placeForBenchmark(
-                        new Order(
-                                id,
-                                "probe",
-                                symbol,
-                                Side.BUY,
-                                10_000,
-                                1,
-                                i + 1L,
-                                "cli-" + symbolIndex + "-" + i));
+                        new Order(id, "probe", symbol, Side.BUY, 10_000, 1, i + 1L, "cli-" + symbolIndex + "-" + i));
             }
             if (perSymbol == OrderBook.DEFAULT_MAX_HISTORICAL_ORDERS) {
                 if (!book.isAtCapacity()) {
                     throw new IllegalStateException("Capacity boundary not reached");
                 }
                 try {
-                    book.placeForBenchmark(
-                            new Order(
-                                    "over-capacity",
-                                    "probe",
-                                    symbol,
-                                    Side.BUY,
-                                    10_000,
-                                    1,
-                                    perSymbol + 1L,
-                                    "over-capacity"));
+                    book.placeForBenchmark(new Order(
+                            "over-capacity", "probe", symbol, Side.BUY, 10_000, 1, perSymbol + 1L, "over-capacity"));
                     throw new IllegalStateException("Capacity did not reject the next order");
                 } catch (IllegalStateException expected) {
                     if (!expected.getMessage().contains("capacity exceeded")) {

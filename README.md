@@ -17,6 +17,8 @@
 
 ## 快速开始
 
+Java 开发规范见 [AGENTS.md](AGENTS.md)：手写 Java 统一使用 Spotless 3.12.0 与 Palantir Java Format 2.103.0（PALANTIR、120 字符），并由 Checkstyle 检查控制语句大括号。不要混用旧的 Google Java Format/AOSP 配置。
+
 - JDK **21**，系统安装的 Maven **3.9.x**。先检查 `java -version`、`javac -version`、`mvn -version`。
 - 构建需要 Maven 可解析 `pom.xml` 中的依赖和 Protobuf 生成插件。首次在新机器上运行时，应使用自己配置的 Maven 仓库；离线模式仅在依赖已缓存时可用。
 - 当前 Windows 验证环境为 Maven `D:\java\apache-maven-3.9.9`、本地仓库 `D:\Maven`。本项目测试和启动均使用系统 Maven。工作目录中遗留的 Maven Wrapper 脚本指向另一 Maven 版本且可能下载文件；原文件保留供本地追溯，已从待发布文件排除，**未使用或验证 Maven Wrapper**。

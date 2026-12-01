@@ -10,8 +10,7 @@ import java.util.concurrent.CountDownLatch;
 public final class FaultInjectionBarrier {
     private static final String POINT = "matching.test.faultPoint";
     private static final String SIGNAL_DIR = "matching.test.signalDir";
-    private static final ConcurrentHashMap<String, CountDownLatch> releases =
-            new ConcurrentHashMap<>();
+    private static final ConcurrentHashMap<String, CountDownLatch> releases = new ConcurrentHashMap<>();
 
     private FaultInjectionBarrier() {}
 
@@ -27,7 +26,8 @@ public final class FaultInjectionBarrier {
             Path signal = Path.of(System.getProperty(SIGNAL_DIR)).resolve(point + ".reached");
             Files.writeString(signal, Long.toString(sequence));
             if (Boolean.getBoolean("matching.test.releasable")) {
-                releases.computeIfAbsent(point, ignored -> new CountDownLatch(1)).await();
+                releases.computeIfAbsent(point, ignored -> new CountDownLatch(1))
+                        .await();
             } else {
                 new CountDownLatch(1).await();
             }
@@ -63,8 +63,7 @@ public final class FaultInjectionBarrier {
         }
         try {
             Files.writeString(
-                    Path.of(System.getProperty(SIGNAL_DIR)).resolve(point + ".reached"),
-                    Long.toString(sequence));
+                    Path.of(System.getProperty(SIGNAL_DIR)).resolve(point + ".reached"), Long.toString(sequence));
         } catch (IOException ex) {
             throw new IllegalStateException("Fault injection marker failed at " + point, ex);
         }

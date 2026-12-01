@@ -1,11 +1,14 @@
 package com.example.matching.engine;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.example.matching.domain.Order;
 import com.example.matching.domain.OrderStatus;
 import com.example.matching.domain.Side;
-
 import org.junit.jupiter.api.Test;
 
 class OrderBookConsistencyTest {
@@ -19,9 +22,7 @@ class OrderBookConsistencyTest {
                 () -> book.restoreSnapshot(java.util.List.of(), java.util.List.of(active)));
         assertThrows(
                 IllegalStateException.class,
-                () ->
-                        book.restoreSnapshot(
-                                java.util.List.of(active, active), java.util.List.of(active)));
+                () -> book.restoreSnapshot(java.util.List.of(active, active), java.util.List.of(active)));
     }
 
     @Test
@@ -90,12 +91,8 @@ class OrderBookConsistencyTest {
     @Test
     void invalidQuantityCannotEnterBookOrReduceRemainingBelowZero() {
         OrderBook book = new OrderBook();
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> book.place(order("ZERO", Side.BUY, 10000, 0)));
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> book.place(order("NEGATIVE", Side.BUY, 10000, -1)));
+        assertThrows(IllegalArgumentException.class, () -> book.place(order("ZERO", Side.BUY, 10000, 0)));
+        assertThrows(IllegalArgumentException.class, () -> book.place(order("NEGATIVE", Side.BUY, 10000, -1)));
         assertEquals(0, book.openOrderCount());
         assertTrue(book.exportAllOrders().isEmpty());
         Order valid = order("VALID", Side.BUY, 10000, 2);

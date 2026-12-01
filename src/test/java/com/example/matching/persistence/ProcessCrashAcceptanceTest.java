@@ -1,20 +1,22 @@
 package com.example.matching.persistence;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
 import com.example.matching.util.SymbolKeyUtil;
-
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
-
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.Properties;
 import java.util.concurrent.TimeUnit;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 class ProcessCrashAcceptanceTest {
-    @TempDir Path temporaryRoot;
+    @TempDir
+    Path temporaryRoot;
 
     @Test
     void crashBeforeJournalForce() throws Exception {
@@ -48,23 +50,19 @@ class ProcessCrashAcceptanceTest {
         Process crashed = start("crash", data, signals, point, caseDir.resolve("crash.log"));
         try {
             awaitFile(signals.resolve(point + ".reached"), crashed, Duration.ofSeconds(20));
-            assertTrue(
-                    Files.exists(signals.resolve("confirmed-1")),
-                    "baseline order was not confirmed");
+            assertTrue(Files.exists(signals.resolve("confirmed-1")), "baseline order was not confirmed");
             assertEquals("2", Files.readString(signals.resolve(point + ".reached")));
         } finally {
             crashed.destroyForcibly();
             assertTrue(crashed.waitFor(10, TimeUnit.SECONDS));
         }
         if (point.equals("snapshot-temp-partial")) {
-            Path temporarySnapshot =
-                    data.resolve(SymbolKeyUtil.toPersistenceStem("BTCUSDT") + ".snapshot.json.tmp");
+            Path temporarySnapshot = data.resolve(SymbolKeyUtil.toPersistenceStem("BTCUSDT") + ".snapshot.json.tmp");
             assertTrue(Files.exists(temporarySnapshot));
             assertEquals(Files.getFileStore(data), Files.getFileStore(temporarySnapshot));
         }
         if (point.equals("journal-cleanup-temp")) {
-            Path temporaryJournal =
-                    data.resolve(SymbolKeyUtil.toPersistenceStem("BTCUSDT") + ".events.jsonl.tmp");
+            Path temporaryJournal = data.resolve(SymbolKeyUtil.toPersistenceStem("BTCUSDT") + ".events.jsonl.tmp");
             assertTrue(Files.exists(temporaryJournal));
             assertEquals(Files.getFileStore(data), Files.getFileStore(temporaryJournal));
         }
@@ -118,9 +116,7 @@ class ProcessCrashAcceptanceTest {
             assertTrue(book.contains("id=BASE"));
             assertTrue(book.contains(sequence.equals("1") ? "remain=5" : "remain=2"), book);
             assertEquals(sequence.equals("1") ? "5" : "2", result.getProperty("baseRemaining"));
-            assertEquals(
-                    sequence.equals("1") ? "NEW" : "PARTIALLY_FILLED",
-                    result.getProperty("baseStatus"));
+            assertEquals(sequence.equals("1") ? "NEW" : "PARTIALLY_FILLED", result.getProperty("baseStatus"));
         } else {
             assertEquals("UNKNOWN", sequence, "unrecoverable journal must fail closed");
             assertTrue(book.contains("SERVICE_UNAVAILABLE:"), book);
@@ -137,14 +133,11 @@ class ProcessCrashAcceptanceTest {
             }
         }
         if (expectPartialFill) {
-            assertEquals(
-                    point.equals("snapshot-temp-partial") ? "0" : "2",
-                    result.getProperty("snapshotSequence"));
+            assertEquals(point.equals("snapshot-temp-partial") ? "0" : "2", result.getProperty("snapshotSequence"));
         }
     }
 
-    private Process start(String mode, Path data, Path signals, String point, Path log)
-            throws Exception {
+    private Process start(String mode, Path data, Path signals, String point, Path log) throws Exception {
         Path java = Path.of(System.getProperty("java.home"), "bin", "java.exe");
         return new ProcessBuilder(
                         java.toString(),

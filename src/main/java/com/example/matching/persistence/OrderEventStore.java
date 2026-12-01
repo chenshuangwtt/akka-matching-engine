@@ -5,7 +5,6 @@ import com.example.matching.domain.OrderRules;
 import com.example.matching.domain.OrderStatus;
 import com.example.matching.util.SymbolKeyUtil;
 import com.fasterxml.jackson.databind.ObjectMapper;
-
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.ByteBuffer;
@@ -29,8 +28,7 @@ public class OrderEventStore {
         private final List<OrderEvent> events;
         private final long lastSequence;
 
-        public RecoveryState(
-                OrderBookSnapshot snapshot, List<OrderEvent> events, long lastSequence) {
+        public RecoveryState(OrderBookSnapshot snapshot, List<OrderEvent> events, long lastSequence) {
             this.snapshot = snapshot;
             this.events = events;
             this.lastSequence = lastSequence;
@@ -122,8 +120,7 @@ public class OrderEventStore {
             replaceAtomically(eventFile, new byte[0], false);
             pendingEvents = 0;
         } catch (IOException e) {
-            throw new UncheckedIOException(
-                    "Failed to compact persistence files for " + eventFile, e);
+            throw new UncheckedIOException("Failed to compact persistence files for " + eventFile, e);
         }
     }
 
@@ -149,10 +146,8 @@ public class OrderEventStore {
             if (content.isBlank()) {
                 throw new IllegalStateException("Existing snapshot is empty: " + snapshotFile);
             }
-            if (objectMapper.readTree(content).path("formatVersion").asInt(0)
-                    != OrderEvent.FORMAT_VERSION) {
-                throw new IllegalStateException(
-                        "Incompatible snapshot format version: " + snapshotFile);
+            if (objectMapper.readTree(content).path("formatVersion").asInt(0) != OrderEvent.FORMAT_VERSION) {
+                throw new IllegalStateException("Incompatible snapshot format version: " + snapshotFile);
             }
             OrderBookSnapshot snapshot = objectMapper.readValue(content, OrderBookSnapshot.class);
             if (snapshot.getLastAppliedSequence() == null
@@ -177,12 +172,10 @@ public class OrderEventStore {
                         || order.getClientOrderId().isBlank()
                         || order.getUserId() == null
                         || order.getUserId().isBlank()) {
-                    throw new IllegalStateException(
-                            "Invalid historical order in snapshot: " + snapshotFile);
+                    throw new IllegalStateException("Invalid historical order in snapshot: " + snapshotFile);
                 }
                 if (!clientKeys.add(order.getUserId() + "\u0000" + order.getClientOrderId())) {
-                    throw new IllegalStateException(
-                            "Duplicate client identity in snapshot: " + snapshotFile);
+                    throw new IllegalStateException("Duplicate client identity in snapshot: " + snapshotFile);
                 }
             }
             Set<String> ids = new HashSet<>();
@@ -197,8 +190,7 @@ public class OrderEventStore {
                         || order.getRemainingQuantity() > order.getQuantity()
                         || (order.getStatus() != OrderStatus.NEW
                                 && order.getStatus() != OrderStatus.PARTIALLY_FILLED)) {
-                    throw new IllegalStateException(
-                            "Invalid open order in snapshot: " + snapshotFile);
+                    throw new IllegalStateException("Invalid open order in snapshot: " + snapshotFile);
                 }
             }
             return snapshot;
@@ -230,20 +222,15 @@ public class OrderEventStore {
                 if (line.isBlank()) {
                     throw new IllegalStateException("Blank journal record: " + eventFile);
                 }
-                if (objectMapper.readTree(line).path("formatVersion").asInt(0)
-                        != OrderEvent.FORMAT_VERSION) {
-                    throw new IllegalStateException(
-                            "Incompatible journal format version: " + eventFile);
+                if (objectMapper.readTree(line).path("formatVersion").asInt(0) != OrderEvent.FORMAT_VERSION) {
+                    throw new IllegalStateException("Incompatible journal format version: " + eventFile);
                 }
                 OrderEvent event = objectMapper.readValue(line, OrderEvent.class);
-                if (event.getType() == null
-                        || event.getOrderId() == null
-                        || !symbol.equals(event.getSymbol())) {
+                if (event.getType() == null || event.getOrderId() == null || !symbol.equals(event.getSymbol())) {
                     throw new IllegalStateException("Invalid journal event: " + eventFile);
                 }
                 if (event.getSequence() == null) {
-                    throw new IllegalStateException(
-                            "Journal event is missing its sequence: " + eventFile);
+                    throw new IllegalStateException("Journal event is missing its sequence: " + eventFile);
                 }
                 if (expected == 0 && checkpoint > 0 && event.getSequence() == checkpoint + 1) {
                     expected = checkpoint;
@@ -269,8 +256,7 @@ public class OrderEventStore {
                 events.add(event);
             }
             if (!events.isEmpty() && events.get(events.size() - 1).getSequence() < checkpoint) {
-                throw new IllegalStateException(
-                        "Journal ends before snapshot position: " + eventFile);
+                throw new IllegalStateException("Journal ends before snapshot position: " + eventFile);
             }
             return events;
         } catch (IOException e) {
@@ -284,12 +270,8 @@ public class OrderEventStore {
             String line = objectMapper.writeValueAsString(event) + System.lineSeparator();
             byte[] bytes = line.getBytes(StandardCharsets.UTF_8);
             boolean newlyCreated = !Files.exists(eventFile);
-            try (FileChannel channel =
-                    FileChannel.open(
-                            eventFile,
-                            StandardOpenOption.CREATE,
-                            StandardOpenOption.WRITE,
-                            StandardOpenOption.APPEND)) {
+            try (FileChannel channel = FileChannel.open(
+                    eventFile, StandardOpenOption.CREATE, StandardOpenOption.WRITE, StandardOpenOption.APPEND)) {
                 ByteBuffer buffer = ByteBuffer.wrap(bytes);
                 while (buffer.hasRemaining()) {
                     channel.write(buffer);
@@ -308,15 +290,10 @@ public class OrderEventStore {
         }
     }
 
-    private void replaceAtomically(Path destination, byte[] content, boolean validateSnapshot)
-            throws IOException {
+    private void replaceAtomically(Path destination, byte[] content, boolean validateSnapshot) throws IOException {
         Path temporary = destination.resolveSibling(destination.getFileName() + ".tmp");
-        try (FileChannel channel =
-                FileChannel.open(
-                        temporary,
-                        StandardOpenOption.CREATE,
-                        StandardOpenOption.TRUNCATE_EXISTING,
-                        StandardOpenOption.WRITE)) {
+        try (FileChannel channel = FileChannel.open(
+                temporary, StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING, StandardOpenOption.WRITE)) {
             ByteBuffer buffer = ByteBuffer.wrap(content);
             if (validateSnapshot && FaultInjectionBarrier.enabled("snapshot-temp-partial")) {
                 int firstPart = Math.max(1, content.length / 2);
@@ -336,8 +313,7 @@ public class OrderEventStore {
             throw new IOException("Temporary file verification failed: " + temporary);
         }
         if (validateSnapshot) {
-            OrderBookSnapshot verified =
-                    objectMapper.readValue(temporary.toFile(), OrderBookSnapshot.class);
+            OrderBookSnapshot verified = objectMapper.readValue(temporary.toFile(), OrderBookSnapshot.class);
             if (verified.getLastAppliedSequence() == null
                     || verified.getLastAppliedSequence() != lastSequence
                     || verified.getOpenOrders() == null
@@ -350,11 +326,7 @@ public class OrderEventStore {
             FaultInjectionBarrier.stopAt("journal-cleanup-temp", lastSequence);
         }
         try {
-            Files.move(
-                    temporary,
-                    destination,
-                    StandardCopyOption.ATOMIC_MOVE,
-                    StandardCopyOption.REPLACE_EXISTING);
+            Files.move(temporary, destination, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
         } catch (AtomicMoveNotSupportedException ex) {
             throw new IOException("Atomic replacement is unavailable for " + destination, ex);
         }

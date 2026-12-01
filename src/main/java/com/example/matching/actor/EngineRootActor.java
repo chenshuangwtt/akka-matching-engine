@@ -8,53 +8,42 @@ import akka.actor.typed.javadsl.AbstractBehavior;
 import akka.actor.typed.javadsl.ActorContext;
 import akka.actor.typed.javadsl.Behaviors;
 import akka.actor.typed.javadsl.Receive;
-
 import com.example.matching.domain.Order;
 import com.example.matching.engine.MatchResult;
 import com.example.matching.util.MdcUtil;
 import com.example.matching.util.SymbolKeyUtil;
-
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 public class EngineRootActor extends AbstractBehavior<EngineRootActor.Command> {
 
     private static final Logger log = LoggerFactory.getLogger(EngineRootActor.class);
 
-    public sealed interface Command
-            permits RoutePlaceOrder, RouteCancelOrder, RouteGetBook, SymbolStopped {}
+    public sealed interface Command permits RoutePlaceOrder, RouteCancelOrder, RouteGetBook, SymbolStopped {}
 
-    private record SymbolStopped(String symbol, ActorRef<SymbolActor.Command> actor)
-            implements Command {}
+    private record SymbolStopped(String symbol, ActorRef<SymbolActor.Command> actor) implements Command {}
 
-    public record RoutePlaceOrder(Order order, String requestId, ActorRef<MatchResult> replyTo)
-            implements Command {
+    public record RoutePlaceOrder(Order order, String requestId, ActorRef<MatchResult> replyTo) implements Command {
         public RoutePlaceOrder(Order order, ActorRef<MatchResult> replyTo) {
             this(order, "", replyTo);
         }
     }
 
     public record RouteCancelOrder(
-            String symbol,
-            String orderId,
-            String requestId,
-            ActorRef<SymbolActor.CancelResult> replyTo)
+            String symbol, String orderId, String requestId, ActorRef<SymbolActor.CancelResult> replyTo)
             implements Command {
-        public RouteCancelOrder(
-                String symbol, String orderId, ActorRef<SymbolActor.CancelResult> replyTo) {
+        public RouteCancelOrder(String symbol, String orderId, ActorRef<SymbolActor.CancelResult> replyTo) {
             this(symbol, orderId, "", replyTo);
         }
     }
 
-    public record RouteGetBook(String symbol, String requestId, ActorRef<List<String>> replyTo)
-            implements Command {
+    public record RouteGetBook(String symbol, String requestId, ActorRef<List<String>> replyTo) implements Command {
         public RouteGetBook(String symbol, ActorRef<List<String>> replyTo) {
             this(symbol, "", replyTo);
         }
@@ -68,22 +57,13 @@ public class EngineRootActor extends AbstractBehavior<EngineRootActor.Command> {
         return create(persistenceEnabled, persistenceDir, 1_000, 64);
     }
 
-    public static Behavior<Command> create(
-            boolean persistenceEnabled, Path persistenceDir, int snapshotThreshold) {
+    public static Behavior<Command> create(boolean persistenceEnabled, Path persistenceDir, int snapshotThreshold) {
         return create(persistenceEnabled, persistenceDir, snapshotThreshold, 64);
     }
 
     public static Behavior<Command> create(
-            boolean persistenceEnabled,
-            Path persistenceDir,
-            int snapshotThreshold,
-            int compactLowLoadOpenOrders) {
-        return create(
-                persistenceEnabled,
-                persistenceDir,
-                snapshotThreshold,
-                compactLowLoadOpenOrders,
-                List.of());
+            boolean persistenceEnabled, Path persistenceDir, int snapshotThreshold, int compactLowLoadOpenOrders) {
+        return create(persistenceEnabled, persistenceDir, snapshotThreshold, compactLowLoadOpenOrders, List.of());
     }
 
     public static Behavior<Command> create(
@@ -108,16 +88,14 @@ public class EngineRootActor extends AbstractBehavior<EngineRootActor.Command> {
             int compactLowLoadOpenOrders,
             List<String> preloadSymbols,
             int maxHistoricalOrders) {
-        return Behaviors.setup(
-                ctx ->
-                        new EngineRootActor(
-                                ctx,
-                                persistenceEnabled,
-                                persistenceDir,
-                                snapshotThreshold,
-                                compactLowLoadOpenOrders,
-                                preloadSymbols,
-                                maxHistoricalOrders));
+        return Behaviors.setup(ctx -> new EngineRootActor(
+                ctx,
+                persistenceEnabled,
+                persistenceDir,
+                snapshotThreshold,
+                compactLowLoadOpenOrders,
+                preloadSymbols,
+                maxHistoricalOrders));
     }
 
     private final Map<String, ActorRef<SymbolActor.Command>> symbolActors = new HashMap<>();
@@ -170,8 +148,7 @@ public class EngineRootActor extends AbstractBehavior<EngineRootActor.Command> {
         try (MdcUtil.Scope ignored = MdcUtil.withRequest(cmd.requestId())) {
             log.info("Route cancelOrder: symbol={}, orderId={}", cmd.symbol(), cmd.orderId());
         }
-        symbolActor(cmd.symbol())
-                .tell(new SymbolActor.CancelOrder(cmd.orderId(), cmd.requestId(), cmd.replyTo()));
+        symbolActor(cmd.symbol()).tell(new SymbolActor.CancelOrder(cmd.orderId(), cmd.requestId(), cmd.replyTo()));
         return this;
     }
 
@@ -184,35 +161,27 @@ public class EngineRootActor extends AbstractBehavior<EngineRootActor.Command> {
     }
 
     private ActorRef<SymbolActor.Command> symbolActor(String symbol) {
-        return symbolActors.computeIfAbsent(
-                symbol,
-                s -> {
-                    ActorRef<SymbolActor.Command> child =
-                            getContext()
-                                    .spawn(
-                                            Behaviors.supervise(
-                                                            SymbolActor.create(
-                                                                    s,
-                                                                    persistenceEnabled,
-                                                                    persistenceDir,
-                                                                    snapshotThreshold,
-                                                                    compactLowLoadOpenOrders,
-                                                                    maxHistoricalOrders))
-                                                    .onFailure(
-                                                            Exception.class,
-                                                            SupervisorStrategy.restart()),
-                                            SymbolKeyUtil.toActorName(s),
-                                            DispatcherSelector.fromConfig(
-                                                    "akka.actor.matching-dispatcher"));
-                    getContext().watchWith(child, new SymbolStopped(s, child));
-                    return child;
-                });
+        return symbolActors.computeIfAbsent(symbol, s -> {
+            ActorRef<SymbolActor.Command> child = getContext()
+                    .spawn(
+                            Behaviors.supervise(SymbolActor.create(
+                                            s,
+                                            persistenceEnabled,
+                                            persistenceDir,
+                                            snapshotThreshold,
+                                            compactLowLoadOpenOrders,
+                                            maxHistoricalOrders))
+                                    .onFailure(Exception.class, SupervisorStrategy.restart()),
+                            SymbolKeyUtil.toActorName(s),
+                            DispatcherSelector.fromConfig("akka.actor.matching-dispatcher"));
+            getContext().watchWith(child, new SymbolStopped(s, child));
+            return child;
+        });
     }
 
     private Behavior<Command> onSymbolStopped(SymbolStopped stopped) {
         if (symbolActors.remove(stopped.symbol(), stopped.actor())) {
-            log.error(
-                    "Symbol actor stopped; next request will recover symbol {}", stopped.symbol());
+            log.error("Symbol actor stopped; next request will recover symbol {}", stopped.symbol());
         }
         return this;
     }

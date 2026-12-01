@@ -1,33 +1,33 @@
 package com.example.matching.service;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import akka.actor.typed.ActorSystem;
-
 import com.example.matching.actor.EngineRootActor;
 import com.example.matching.domain.Side;
 import com.example.matching.engine.MatchResult;
 import com.example.matching.persistence.FaultInjectionBarrier;
 import com.example.matching.persistence.OrderEventStore;
-
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
-
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 class OrderOverloadAcceptanceTest {
-    @TempDir Path data;
+    @TempDir
+    Path data;
 
     @Test
-    void stalledJournalBoundsInFlightAndRejectsBeforeRoutingWithoutLosingAcceptedOrders()
-            throws Exception {
+    void stalledJournalBoundsInFlightAndRejectsBeforeRoutingWithoutLosingAcceptedOrders() throws Exception {
         ActorSystem<EngineRootActor.Command> root =
-                ActorSystem.create(
-                        EngineRootActor.create(true, data, 1000, 64), "overload-acceptance");
+                ActorSystem.create(EngineRootActor.create(true, data, 1000, 64), "overload-acceptance");
         OrderApplicationService service = new OrderApplicationService(root, 2);
         Path signals = Files.createDirectory(data.resolve("signals"));
         System.setProperty("matching.test.signalDir", signals.toString());
@@ -36,8 +36,7 @@ class OrderOverloadAcceptanceTest {
         try {
             CompletionStage<MatchResult> first = place(service, "first");
             long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
-            while (!Files.exists(signals.resolve("journal-before-force.reached"))
-                    && System.nanoTime() < deadline) {
+            while (!Files.exists(signals.resolve("journal-before-force.reached")) && System.nanoTime() < deadline) {
                 Thread.sleep(10);
             }
             assertTrue(Files.exists(signals.resolve("journal-before-force.reached")));
@@ -45,8 +44,7 @@ class OrderOverloadAcceptanceTest {
             CompletionStage<MatchResult> second = place(service, "second");
             var overloaded = place(service, "third").toCompletableFuture();
             ExecutionException rejected =
-                    assertThrows(
-                            ExecutionException.class, () -> overloaded.get(1, TimeUnit.SECONDS));
+                    assertThrows(ExecutionException.class, () -> overloaded.get(1, TimeUnit.SECONDS));
             assertInstanceOf(IllegalStateException.class, rejected.getCause());
             assertTrue(rejected.getCause().getMessage().contains("request not admitted"));
             assertFalse(first.toCompletableFuture().isDone());
@@ -68,8 +66,7 @@ class OrderOverloadAcceptanceTest {
                             .getClientOrderId());
             assertEquals(
                     2, new OrderEventStore(data, "BTCUSDT").loadRecoveryState().lastSequence());
-            MatchResult retry =
-                    place(service, "first").toCompletableFuture().get(10, TimeUnit.SECONDS);
+            MatchResult retry = place(service, "first").toCompletableFuture().get(10, TimeUnit.SECONDS);
             assertEquals("first", retry.getFinalOrder().getClientOrderId());
             assertTrue(retry.getMessage().startsWith("already accepted"));
             assertEquals(
